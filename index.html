@@ -1807,7 +1807,7 @@ select.input-glass {
   min-height: 2.4rem;
   z-index: 3;
   cursor: grab;
-  touch-action: none; /* let horizontal drags turn the page, not scroll */
+  touch-action: pan-y pinch-zoom; /* horizontal drags turn the page; vertical swipes scroll the list */
   perspective: 1600px;
   perspective-origin: 50% 42%;
   transform-style: preserve-3d;
@@ -2015,7 +2015,9 @@ select.input-glass {
 
 /* Resting open state: cover fully peeled away → reveal the word */
 .word-row.revealed-en .fold-en .fold-sheet,
-.word-row.revealed-cn .fold-cn .fold-sheet { visibility: hidden; }
+.word-row.revealed-cn .fold-cn .fold-sheet,
+.word-row.revealed-en .fold-en .fold-hint,
+.word-row.revealed-cn .fold-cn .fold-hint { visibility: hidden; }
 .fold-sheet {
   position: absolute;
   inset: 0;
@@ -2038,7 +2040,8 @@ select.input-glass {
   inset: 0;
   backface-visibility: hidden;
 }
-.fold-face {
+.fold-sheet:empty { border-radius: var(--radius-md); background-color: var(--background); }
+.fold-sheet:empty, .fold-face {
   background:
     linear-gradient(180deg, rgba(255,255,255,0.16), rgba(0,0,0,0.12)),
     color-mix(in srgb, var(--background) 97%, var(--accent));
@@ -4343,23 +4346,16 @@ h1, h2, h3, h4 { font-weight: 600; letter-spacing: 0.04em; text-transform: none;
       background:
         linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.12)),
         color-mix(in srgb, var(--background) 96%, var(--accent));
-      backdrop-filter: blur(16px) saturate(1.3);
-      -webkit-backdrop-filter: blur(16px) saturate(1.3);
+      background-color: var(--background);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
-    .word-list.mask-english .word-row:active .word-cell,
-    .word-list.mask-english .word-row:active .phonetic-cell,
-    .word-row.revealed-en .word-cell,
-    .word-row.revealed-en .phonetic-cell {
+    .word-list.mask-english .revealed-en .word-cell,
+    .word-list.mask-english .revealed-en .phonetic-cell {
       color: var(--text-primary);
     }
-    .word-list.mask-chinese .word-row:active .meaning-cell,
-    .word-row.revealed-cn .meaning-cell {
+    .word-list.mask-chinese .revealed-cn .meaning-cell {
       color: var(--text-secondary);
     }
-    .word-list.mask-english .word-row:active .word-cell::after,
-    .word-list.mask-english .word-row:active .phonetic-cell::after,
-    .word-list.mask-chinese .word-row:active .meaning-cell::after,
     .word-row.revealed-en .word-cell::after,
     .word-row.revealed-en .phonetic-cell::after,
     .word-row.revealed-cn .meaning-cell::after {
@@ -8420,6 +8416,8 @@ const studyMode = new StudyMode();
 // ===== Review Mode =====
 
 
+const FOLD_STRIPS = '<div class="fold-strip"><span class="fold-face"></span><span class="fold-back"></span></div>'.repeat(18);
+
 class ReviewMode {
   constructor() {
     this.words = [];
@@ -8454,15 +8452,27 @@ class ReviewMode {
     // Drag a fold cover to turn the page like a real sheet of paper: the fold
     // tracks the cursor 1:1 (drag one cover-width = a full turn). Release past
     // halfway snaps open, otherwise it springs shut.
+    this.compactFold = window.matchMedia('(max-width: 640px)');
+    const onFoldWidthChange = () => {
+      this.cancelFoldDrag();
+      this.syncFoldViewport();
+    };
+    if (this.compactFold.addEventListener) this.compactFold.addEventListener('change', onFoldWidthChange);
+    else this.compactFold.addListener(onFoldWidthChange);
     this.initFoldDrag();
 
     // Page-curl expand: click a row in non-mask mode to flip open the detail
     if (this.listEl) {
       this.listEl.addEventListener('click', (e) => {
-        if (this.maskMode !== 'none') return;
         if (e.target.closest('.row-actions')) return;
         const row = e.target.closest('.word-row');
         if (!row) return;
+        if (this.maskMode !== 'none') {
+          if (this.compactFold.matches) {
+            row.classList.toggle(this.maskMode === 'english' ? 'revealed-en' : 'revealed-cn');
+          }
+          return;
+        }
         // Close other expanded rows
         this.listEl.querySelectorAll('.word-row.expanded').forEach(r => {
           if (r !== row) r.classList.remove('expanded');
@@ -8472,11 +8482,47 @@ class ReviewMode {
     }
   }
 
+  prepareFoldSheet(sheet) {
+    if (!sheet.firstElementChild) sheet.innerHTML = FOLD_STRIPS;
+  }
+
+  clearFoldViewport() {
+    this.foldObserver?.disconnect();
+    this.foldObserver = null;
+    this.listEl?.querySelectorAll('.fold-sheet:not(:empty)').forEach(sheet => sheet.replaceChildren());
+  }
+
+  syncFoldViewport() {
+    this.clearFoldViewport();
+    if (this.maskMode === 'none' || this.compactFold?.matches || this.currentBookId === null ||
+        !window.IntersectionObserver || !this.listEl.closest('.view-section.active')) return;
+
+    const observer = new IntersectionObserver(entries => {
+      if (observer !== this.foldObserver) return;
+      for (const { target: sheet, isIntersecting } of entries) {
+        if (isIntersecting) {
+          this.prepareFoldSheet(sheet);
+        } else if (sheet.firstElementChild) {
+          if (sheet.parentElement.classList.contains('dragging')) this.cancelFoldDrag();
+          sheet.replaceChildren();
+        }
+      }
+    }, { root: this.listEl, rootMargin: '160px 0px' });
+    this.foldObserver = observer;
+    const side = this.maskMode === 'english' ? '.fold-en' : '.fold-cn';
+    this.listEl.querySelectorAll(side + ' .fold-sheet').forEach(sheet => observer.observe(sheet));
+  }
+
   initFoldDrag() {
     if (!this.listEl) return;
     let drag = null;
     let snapRaf = null;
     let snapFold = null;
+    let moveRaf = null;
+    const cancelMove = () => {
+      if (moveRaf !== null) cancelAnimationFrame(moveRaf);
+      moveRaf = null;
+    };
 
     const coverSel = () => this.maskMode === 'english' ? '.fold-en'
       : this.maskMode === 'chinese' ? '.fold-cn' : null;
@@ -8486,11 +8532,10 @@ class ReviewMode {
     // progress is expected to be in [0, 1]; overshoot (>1) is allowed for
     // elastic snap animations and will be clamped gently.
     const applyFold = (d, progress) => {
-      const { H, front, flap, leaf, row, startY } = d;
+      const { H, startY, strips } = d;
       const isEn = d.isEnglish;
       const turned = Math.max(0, Math.min(1, progress));
       const yBias = Math.max(-1, Math.min(1, ((startY || H / 2) - H / 2) / Math.max(1, H / 2)));
-      const strips = d.cover.querySelectorAll('.fold-strip');
       const last = Math.max(1, strips.length - 1);
       const zone = 0.24;
       const travel = turned * (1 + zone);
@@ -8511,17 +8556,9 @@ class ReviewMode {
     };
 
     const clearFold = (d) => {
-      d.cover.querySelectorAll('.fold-strip').forEach(strip => { strip.style.transform = ''; strip.style.opacity = ''; });
+      d.strips.forEach(strip => { strip.style.transform = ''; strip.style.opacity = ''; });
       d.cover.style.removeProperty('--fold');
-      // Reset revealed content cells — the resting revealed state is handled
-      // by CSS classes (revealed-en / revealed-cn), not inline styles.
-      const cells = d.isEnglish
-        ? ['.word-cell', '.phonetic-cell']
-        : ['.meaning-cell'];
-      cells.forEach(sel => {
-        const el = d.row.querySelector(sel);
-        if (el) { el.style.transform = ''; el.style.opacity = ''; }
-      });
+      if (!this.foldObserver) d.sheet.replaceChildren();
     };
 
     const finishSnap = () => {
@@ -8537,19 +8574,18 @@ class ReviewMode {
 
     // Always settle the previous row before starting another fold or changing views.
     this.cancelFoldDrag = () => {
+      cancelMove();
       finishSnap();
       if (!drag) return;
       const active = drag;
       drag = null;
-      if (!active.reclose) {
-        clearFold(active);
-        active.cover.classList.remove('dragging', 'snapping');
-        try { active.cover.releasePointerCapture(active.pointerId); } catch (err) {}
-      }
+      clearFold(active);
+      active.cover.classList.remove('dragging', 'snapping');
+      try { active.cover.releasePointerCapture(active.pointerId); } catch (err) {}
     };
 
     const onDown = (e) => {
-      if (this.maskMode === 'none') return;
+      if (this.maskMode === 'none' || this.compactFold?.matches || e.isPrimary === false) return;
       if (e.target.closest('.row-actions')) return;
       const row = e.target.closest('.word-row');
       if (!row) return;
@@ -8558,81 +8594,54 @@ class ReviewMode {
       const openClass = this.maskMode === 'english' ? 'revealed-en' : 'revealed-cn';
       this.cancelFoldDrag();
 
-      // Tap an already-open row to fold the cover back over it.
-      if (row.classList.contains(openClass)) {
-        drag = { reclose: true, row, cover, openClass };
-        e.preventDefault();
-        return;
-      }
-
+      // A fast scroll or a browser without IntersectionObserver can reach the row first.
+      const sheet = cover.querySelector('.fold-sheet');
+      this.prepareFoldSheet(sheet);
       const rect = cover.getBoundingClientRect();
-      const W = rect.width, H = rect.height;
-      const lx = e.clientX - rect.left, ly = e.clientY - rect.top;
-      // startX = the grab point on the free edge (right for EN, left for CN)
-      const isEn = this.maskMode === 'english';
-      const startX = isEn ? W : 0;
+      const isEnglish = this.maskMode === 'english';
+      const reclose = row.classList.contains(openClass);
       drag = {
-        row, cover, openClass,
-        front: cover.querySelector('.fold-front'),
-        flap: cover.querySelector('.fold-flap'),
-        leaf: cover.querySelector('.fold-leaf'),
-        W, H,
-        isEnglish: isEn,
-        startX,
-        startY: ly,
+        row, cover, openClass, sheet, strips: sheet.querySelectorAll('.fold-strip'),
+        W: rect.width, H: rect.height, isEnglish, reclose,
+        edgeX: isEnglish ? rect.right : rect.left,
+        startY: reclose ? rect.height / 2 : e.clientY - rect.top,
         pointerId: e.pointerId,
-        frac: 0,
-        fromFrac: 0,
+        frac: reclose ? 1 : 0,
       };
       cover.classList.remove('snapping');
       cover.classList.add('dragging');
       try { cover.setPointerCapture(e.pointerId); } catch (err) {}
       e.preventDefault();
-      applyFold(drag, 0);
+      if (!reclose) applyFold(drag, 0);
     };
 
     const onMove = (e) => {
       if (!drag || drag.reclose) return;
-      const rect = drag.cover.getBoundingClientRect();
-      const px = e.clientX - rect.left;
-      const dx = drag.isEnglish ? (drag.startX - px) : (px - drag.startX);
-      // Full-open when finger has traveled ~72% of the cover width.
-      // Feels natural — you don't have to drag all the way across.
-      const fullTravel = drag.W * 0.72;
-      const progress = Math.max(0, Math.min(1, dx / Math.max(1, fullTravel)));
-      drag.frac = progress;
-      applyFold(drag, progress);
+      const dx = drag.isEnglish ? drag.edgeX - e.clientX : e.clientX - drag.edgeX;
+      drag.frac = Math.max(0, Math.min(1, dx / Math.max(1, drag.W * 0.72)));
+      if (moveRaf === null) {
+        moveRaf = requestAnimationFrame(() => {
+          moveRaf = null;
+          if (drag) applyFold(drag, drag.frac);
+        });
+      }
     };
 
     const onUp = () => {
       if (!drag) return;
+      cancelMove();
       const d = drag; drag = null;
 
       if (d.reclose) {
-        const rect = d.cover.getBoundingClientRect();
-        const closing = {
-          row: d.row,
-          cover: d.cover,
-          openClass: d.openClass,
-          front: d.cover.querySelector('.fold-front'),
-          flap: d.cover.querySelector('.fold-flap'),
-          leaf: d.cover.querySelector('.fold-leaf'),
-          W: rect.width,
-          H: rect.height,
-          isEnglish: d.openClass === 'revealed-en',
-          startY: rect.height / 2,
-          frac: 1,
-        };
-        d.cover.classList.add('dragging');
-        applyFold(closing, 1);
+        applyFold(d, 1);
         d.row.classList.remove(d.openClass);
         const fromFrac = 1;
         const t0 = performance.now();
-        snapFold = { data: closing, open: false };
+        snapFold = { data: d, open: false };
         const step = (now) => {
           const k = Math.min(1, (now - t0) / 460);
           const eased = 1 - Math.pow(1 - k, 3);
-          applyFold(closing, fromFrac * (1 - eased));
+          applyFold(d, fromFrac * (1 - eased));
           if (k < 1) { snapRaf = requestAnimationFrame(step); return; }
           finishSnap();
         };
@@ -8681,6 +8690,7 @@ class ReviewMode {
 
   onHide() {
     this.cancelFoldDrag?.();
+    this.clearFoldViewport();
     speechService.stop();
   }
 
@@ -8689,6 +8699,7 @@ class ReviewMode {
   renderBookList() {
     if (!this.bookListEl) return;
     this.cancelFoldDrag?.();
+    this.clearFoldViewport();
 
     this.bookListEl.classList.remove('hidden');
     if (this.listEl) this.listEl.classList.add('hidden');
@@ -8808,6 +8819,7 @@ class ReviewMode {
     }
 
     if (this.filteredWords.length === 0) {
+      this.clearFoldViewport();
       this.listEl.innerHTML = `
         <div style="margin-bottom:1rem;">
           <button class="book-back-btn" onclick="reviewMode.backToBookList()">
@@ -8825,7 +8837,6 @@ class ReviewMode {
       return;
     }
 
-    const foldStrips = Array.from({ length: 18 }, () => '<div class="fold-strip"><span class="fold-face"></span><span class="fold-back"></span></div>').join('');
     this.listEl.innerHTML = `
       <div style="margin-bottom:1rem;">
         <button class="book-back-btn" onclick="reviewMode.backToBookList()">
@@ -8863,14 +8874,14 @@ class ReviewMode {
             </button>
           </div>
           <div class="fold-cover fold-en" aria-hidden="true">
-            <div class="fold-sheet">${foldStrips}</div>
+            <div class="fold-sheet"></div>
             <span class="fold-hint">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h7a3 3 0 0 1 3 3v15a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 3h-7a3 3 0 0 0-3 3"/></svg>
               向左卷开 · 英文
             </span>
           </div>
           <div class="fold-cover fold-cn" aria-hidden="true">
-            <div class="fold-sheet">${foldStrips}</div>
+            <div class="fold-sheet"></div>
             <span class="fold-hint">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h7a3 3 0 0 1 3 3v15a2.5 2.5 0 0 0-2.5-2.5H2z"/><path d="M22 3h-7a3 3 0 0 0-3 3"/></svg>
               向右卷开 · 中文
@@ -8986,6 +8997,7 @@ class ReviewMode {
     if (mode !== 'none') {
       this.listEl.classList.add(`mask-${mode}`);
     }
+    this.syncFoldViewport();
   }
 
   async updateStats() {

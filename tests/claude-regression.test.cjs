@@ -311,18 +311,23 @@ function createFoldReview(h) {
   review.initFoldDrag();
   function newRow() {
     const strips = Array.from({ length: 18 }, () => ({ style: style() }));
+    const sheet = {
+      firstElementChild: null,
+      set innerHTML(markup) { assert.equal(markup.match(/class="fold-strip"/g).length, 18); this.firstElementChild = strips[0]; },
+      querySelectorAll: () => strips,
+      replaceChildren() { this.firstElementChild = null; }
+    };
     const cover = {
       classList: classList(), style: style(),
-      getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 40 }),
-      querySelector: () => null,
-      querySelectorAll: () => strips,
+      getBoundingClientRect: () => ({ left: 0, right: 100, top: 0, width: 100, height: 40 }),
+      querySelector: selector => selector === '.fold-sheet' ? sheet : null,
       setPointerCapture() {}, releasePointerCapture() {}
     };
     const row = {
       classList: classList(),
       querySelector: selector => selector === '.fold-en' || selector === '.fold-cn' ? cover : { style: style() }
     };
-    const result = { row, cover, strips, target: { closest: selector => selector === '.row-actions' ? null : row } };
+    const result = { row, cover, sheet, strips, target: { closest: selector => selector === '.row-actions' ? null : row } };
     rows.push(result);
     return result;
   }
@@ -369,6 +374,59 @@ test('mask changes and pointer cancellation leave no partial fold', () => {
   f.down(entry); f.move(55); f.cancel();
   assertSettled(entry);
   assert.equal(h.frames.size, 0);
+});
+
+test('compact rows skip all fold geometry, and wide drags batch moves into one frame', () => {
+  const h = createHarness();
+  const f = createFoldReview(h);
+  const entry = f.newRow();
+  f.review.compactFold = { matches: true };
+  f.down(entry); f.move(70); f.up();
+  assert.equal(entry.sheet.firstElementChild, null);
+  assert.equal(h.frames.size, 0);
+
+  f.review.compactFold.matches = false;
+  f.down(entry); f.move(80); f.move(60);
+  assert.ok(entry.sheet.firstElementChild);
+  assert.equal(h.frames.size, 1);
+  h.advanceFrame(16);
+  assert.ok(Number(entry.cover.style['--fold']) > 0.5);
+  f.up(); h.advanceFrame(500);
+  assert.equal(entry.row.classList.contains('revealed-en'), true);
+  assert.equal(entry.sheet.firstElementChild, null);
+});
+
+test('only nearby covers gain strips and evicting a sheet preserves its revealed row', () => {
+  const h = createHarness();
+  const f = createFoldReview(h);
+  const { row, sheet, cover } = f.newRow();
+  sheet.parentElement = cover;
+  f.review.currentBookId = 1;
+  f.review.listEl.closest = () => true;
+  f.review.listEl.querySelectorAll = selector => selector === '.fold-en .fold-sheet' ? [sheet] : [];
+  let notify;
+  let observing = false;
+  h.context.IntersectionObserver = class {
+    constructor(callback, options) {
+      assert.equal(options.root, f.review.listEl);
+      notify = isIntersecting => callback([{ target: sheet, isIntersecting }]);
+    }
+    observe(target) { assert.equal(target, sheet); observing = true; }
+    disconnect() { observing = false; }
+  };
+  f.review.syncFoldViewport();
+  assert.equal(observing, true);
+  assert.equal(sheet.firstElementChild, null);
+  notify(true);
+  assert.ok(sheet.firstElementChild);
+  row.classList.add('revealed-en');
+  notify(false);
+  assert.equal(sheet.firstElementChild, null);
+  assert.ok(row.classList.contains('revealed-en'));
+  f.review.clearFoldViewport();
+  assert.equal(observing, false);
+  notify(true);
+  assert.equal(sheet.firstElementChild, null);
 });
 
 async function setupImport(h, currentTab, entries) {
