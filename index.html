@@ -6743,6 +6743,356 @@ const ocrEngine = new OCREngine();
 /* ===== js/database.js ===== */
 // ===== LocalStorage Database (任何协议下双击即开即用) =====
 
+const CET6_BOOK_NAME = '六级高频词';
+// [word, phonetic, part of speech, meaning]
+const CET6_WORDS = [
+  ["distract", "/dɪˈstrækt/", "v.", "分散注意力；使分心"],
+  ["implement", "/ˈɪmpləmənt/", "", "v. 实施；n. 工具"],
+  ["initiative", "/ɪˈnɪʃətɪv/", "n.", "主动性；倡议"],
+  ["intensive", "/ˌɪnˈtɛnsɪv/", "adj.", "密集的；强化的"],
+  ["mere", "/mɪr/", "adj.", "仅仅的；微不足道的"],
+  ["moral", "/ˈmɔrəl/", "", "adj. 道德的；n. 寓意"],
+  ["sensitive", "/ˈsɛnsɪtɪv/", "adj.", "敏感的；灵敏的"],
+  ["volume", "/ˈvɑljum/", "n.", "体积；音量"],
+  ["commission", "/kəˈmɪʃən/", "n.", "委员会；佣金"],
+  ["deprive", "/dɪˈpraɪv/", "v.", "剥夺；使丧失"],
+  ["dual", "/ˈduəl/", "adj.", "双重的；两部分的"],
+  ["fertilizer", "/ˈfərtəˌlaɪzər/", "n.", "肥料；化肥"],
+  ["portray", "/pɔrˈtreɪ/", "v.", "描绘；刻画"],
+  ["questionnaire", "/ˌkwɛstʃəˈnɛr/", "n.", "问卷；调查表"],
+  ["sophisticated", "/səˈfɪstɪˌkeɪtəd/", "adj.", "复杂精密的；老练的"],
+  ["abstract", "/ˈæbˌstrækt/", "", "adj. 抽象的；n. 摘要"],
+  ["arouse", "/əˈraʊz/", "v.", "引起；唤醒"],
+  ["bizarre", "/bɪˈzɑr/", "adj.", "古怪的；离奇的"],
+  ["counter", "/ˈkaʊntər/", "", "v. 反击；n. 柜台"],
+  ["diverse", "/dɪˈvərs/", "adj.", "多样的；不同的"],
+  ["faculty", "/ˈfækəlti/", "n.", "全体教员；能力"],
+  ["intense", "/ˌɪnˈtɛns/", "adj.", "强烈的；紧张的"],
+  ["modest", "/ˈmɑdəst/", "adj.", "谦虚的；适度的"],
+  ["objective", "/əbˈdʒɛktɪv/", "", "n. 目标；adj. 客观的"],
+  ["privacy", "/ˈpraɪvəsi/", "n.", "隐私；私密"],
+  ["reverse", "/rɪˈvərs/", "", "v. 逆转；adj. 相反的"],
+  ["trait", "/treɪt/", "n.", "特征；特性"],
+  ["trigger", "/ˈtrɪgər/", "", "v. 引发；n. 扳机"],
+  ["autonomy", "/əˈtɑnəmi/", "n.", "自治；自主权"],
+  ["barrier", "/ˈbɛriər/", "n.", "障碍；屏障"],
+  ["circulation", "/ˌsərkjəˈleɪʃən/", "n.", "循环；流通"],
+  ["drill", "/drɪl/", "", "n. 钻头；v. 训练"],
+  ["epidemic", "/ˌɛpɪˈdɛmɪk/", "", "n. 流行病；adj. 流行性的"],
+  ["excessive", "/ɪkˈsɛsɪv/", "adj.", "过度的；过量的"],
+  ["impose", "/ɪmˈpoʊz/", "v.", "强加；征收"],
+  ["narrative", "/ˈnɛrətɪv/", "n.", "叙述；故事"],
+  ["rival", "/ˈraɪvəl/", "", "n. 竞争对手；v. 与……匹敌"],
+  ["acupuncture", "/ˈækjuˌpʌŋktʃər/", "n.", "针灸"],
+  ["statement", "/ˈsteɪtmənt/", "n.", "声明；陈述"],
+  ["advocate", "/ˈædvəˌkeɪt/", "", "v. 提倡；n. 拥护者"],
+  ["institution", "/ˌɪnstɪˈtuʃən/", "n.", "机构；制度"],
+  ["innovation", "/ˌɪnəˈveɪʃən/", "n.", "创新；新事物"],
+  ["mass", "/mæs/", "", "n. 大量；adj. 大规模的"],
+  ["reserve", "/rɪˈzərv/", "", "v. 保留；n. 储备"],
+  ["debate", "/dəˈbeɪt/", "", "n. 辩论；v. 讨论"],
+  ["represent", "/ˌrɛprɪˈzɛnt/", "v.", "代表；象征"],
+  ["status", "/ˈstætəs/", "n.", "地位；状态"],
+  ["insect", "/ˈɪnˌsɛkt/", "n.", "昆虫"],
+  ["adopt", "/əˈdɑpt/", "v.", "采用；收养"],
+  ["reveal", "/rɪˈvil/", "v.", "揭示；透露"],
+  ["productivity", "/ˌproʊdəkˈtɪvɪti/", "n.", "生产率；生产力"],
+  ["executive", "/ɪgˈzɛkjətɪv/", "", "n. 高管；adj. 行政的"],
+  ["demonstrate", "/ˈdɛmənˌstreɪt/", "v.", "证明；演示"],
+  ["perspective", "/pərˈspɛktɪv/", "n.", "视角；观点"],
+  ["manufacture", "/ˌmænjəˈfæktʃər/", "", "v. 制造；n. 制造业"],
+  ["accelerate", "/ækˈsɛlərˌeɪt/", "v.", "加速；促进"],
+  ["candidate", "/ˈkænədɪt/", "n.", "候选人；应试者"],
+  ["contract", "/ˈkɑnˌtrækt/", "", "n. 合同；v. 收缩"],
+  ["depression", "/dɪˈprɛʃən/", "n.", "抑郁；经济萧条"],
+  ["psychological", "/ˌsaɪkəˈlɑdʒɪkəl/", "adj.", "心理的；心理学的"],
+  ["assume", "/əˈsum/", "v.", "假定；承担"],
+  ["expression", "/ɪkˈsprɛʃən/", "n.", "表达；表情"],
+  ["monitor", "/ˈmɑnətər/", "", "v. 监控；n. 显示器"],
+  ["penguin", "/ˈpɛŋgwən/", "n.", "企鹅"],
+  ["revenue", "/ˈrɛvəˌnu/", "n.", "收入；收益"],
+  ["wealthy", "/ˈwɛlθi/", "adj.", "富有的"],
+  ["federal", "/ˈfɛdərəl/", "adj.", "联邦的"],
+  ["strategy", "/ˈstrætədʒi/", "n.", "战略；策略"],
+  ["commitment", "/kəˈmɪtmənt/", "n.", "承诺；投入"],
+  ["invest", "/ˌɪnˈvɛst/", "v.", "投资；投入"],
+  ["pose", "/poʊz/", "v.", "造成；摆姿势"],
+  ["shrink", "/ʃrɪŋk/", "v.", "缩小；收缩"],
+  ["attach", "/əˈtætʃ/", "v.", "附上；系上"],
+  ["institute", "/ˈɪnstɪˌtut/", "", "n. 机构；v. 建立"],
+  ["acquire", "/əkˈwaɪər/", "v.", "获得；习得"],
+  ["aware", "/əˈwɛr/", "adj.", "意识到的；知道的"],
+  ["chief", "/tʃif/", "", "adj. 主要的；n. 首领"],
+  ["infant", "/ˈɪnfənt/", "", "n. 婴儿；adj. 婴儿的"],
+  ["assess", "/əˈsɛs/", "v.", "评估；估算"],
+  ["debris", "/dəˈbri/", "n.", "碎片；残骸"],
+  ["preference", "/ˈprɛfərəns/", "n.", "偏爱；优先选择"],
+  ["afford", "/əˈfɔrd/", "v.", "负担得起；提供"],
+  ["association", "/əˌsoʊsiˈeɪʃən/", "n.", "协会；联系"],
+  ["combine", "/kəmˈbaɪn/", "v.", "结合；联合"],
+  ["eliminate", "/ɪˈlɪməˌneɪt/", "v.", "消除；淘汰"],
+  ["interaction", "/ˌɪnərˈækʃən/", "n.", "互动；相互作用"],
+  ["radical", "/ˈrædɪkəl/", "adj.", "激进的；根本的"],
+  ["trial", "/ˈtraɪəl/", "n.", "试验；审判"],
+  ["burden", "/ˈbərdən/", "", "n. 负担；v. 使负重"],
+  ["domestic", "/dəˈmɛstɪk/", "adj.", "国内的；家庭的"],
+  ["primarily", "/praɪˈmɛrəli/", "adv.", "主要地；首先"],
+  ["stock", "/stɑk/", "n.", "股票；存货"],
+  ["chip", "/tʃɪp/", "n.", "芯片；碎片"],
+  ["commit", "/kəˈmɪt/", "v.", "承诺；犯（罪）"],
+  ["crash", "/kræʃ/", "", "v. 碰撞；n. 崩溃"],
+  ["immigrant", "/ˈɪməgrənt/", "n.", "移民"],
+  ["interpret", "/ˌɪnˈtərprət/", "v.", "解释；口译"],
+  ["manufacturer", "/ˌmænjəˈfæktʃərər/", "n.", "制造商；生产厂家"],
+  ["property", "/ˈprɑpərti/", "n.", "财产；性质"],
+  ["sufficient", "/səˈfɪʃənt/", "adj.", "足够的；充分的"],
+  ["diminish", "/dɪˈmɪnɪʃ/", "v.", "减少；削弱"],
+  ["fatigue", "/fəˈtig/", "", "n. 疲劳；v. 使疲劳"],
+  ["momentum", "/moʊˈmɛntəm/", "n.", "势头；动量"],
+  ["thrive", "/θraɪv/", "v.", "兴旺；茁壮成长"],
+  ["comprehensive", "/ˌkɑmprɪˈhɛnsɪv/", "adj.", "全面的；综合的"],
+  ["cope", "/koʊp/", "v.", "应对；处理"],
+  ["imply", "/ɪmˈplaɪ/", "v.", "暗示；意味着"],
+  ["interact", "/ˌɪnərˈækt/", "v.", "互动；相互作用"],
+  ["presentation", "/ˌprɛzənˈteɪʃən/", "n.", "演示；介绍"],
+  ["sanctuary", "/ˈsæŋktʃuˌɛri/", "n.", "避难所；庇护所"],
+  ["accomplish", "/əˈkɑmplɪʃ/", "v.", "完成；实现"],
+  ["census", "/ˈsɛnsəs/", "n.", "人口普查；统计"],
+  ["comparison", "/kəmˈpɛrəsən/", "n.", "比较；对照"],
+  ["consistent", "/kənˈsɪstənt/", "adj.", "一致的；始终如一的"],
+  ["coral", "/ˈkɔrəl/", "n.", "珊瑚"],
+  ["correlate", "/ˈkɔrəˌleɪt/", "v.", "使相关联；相互关联"],
+  ["deficit", "/ˈdɛfəsət/", "n.", "赤字；不足"],
+  ["extract", "/ˈɛkˌstrækt/", "", "v. 提取；n. 摘录"],
+  ["graphic", "/ˈɡræfɪk/", "adj.", "图形的；生动的"],
+  ["lever", "/ˈlɛvər/", "", "n. 杠杆；v. 撬动"],
+  ["navigate", "/ˈnævəˌɡeɪt/", "v.", "导航；航行"],
+  ["predator", "/ˈprɛdətər/", "n.", "捕食者；掠夺者"],
+  ["reluctant", "/rɪˈləktənt/", "adj.", "不情愿的；勉强的"],
+  ["scheme", "/skim/", "n.", "方案；阴谋"],
+  ["transfer", "/ˈtrænsfər/", "", "v. 转移；n. 转让"],
+  ["array", "/əˈreɪ/", "n.", "一系列；阵列"],
+  ["barely", "/ˈbɛrli/", "adv.", "几乎不；勉强"],
+  ["celebrity", "/səˈlɛbrɪti/", "n.", "名人；名声"],
+  ["destructive", "/dɪˈstrəktɪv/", "adj.", "破坏性的；毁灭性的"],
+  ["drought", "/draʊt/", "n.", "干旱；旱灾"],
+  ["exaggerate", "/ɪɡˈzædʒərˌeɪt/", "v.", "夸大；夸张"],
+  ["hypothesis", "/haɪˈpɑθəsəs/", "n.", "假设；假说"],
+  ["inspire", "/ˌɪnˈspaɪr/", "v.", "激励；启发"],
+  ["restore", "/rɪˈstɔr/", "v.", "恢复；修复"],
+  ["abuse", "/əˈbjuz/", "", "v. 滥用；n. 虐待"],
+  ["adverse", "/ˌædˈvərs/", "adj.", "不利的；负面的"],
+  ["arrange", "/əˈreɪndʒ/", "v.", "安排；整理"],
+  ["assumption", "/əˈsəmpʃən/", "n.", "假设；设想"],
+  ["collapse", "/kəˈlæps/", "v.", "倒塌；崩溃"],
+  ["concentrate", "/ˈkɑnsənˌtreɪt/", "v.", "集中；专注"],
+  ["confront", "/kənˈfrənt/", "v.", "面对；使面临"],
+  ["controversy", "/ˈkɑntrəˌvərsi/", "n.", "争议；争论"],
+  ["derive", "/dəˈraɪv/", "v.", "获得；源于"],
+  ["dismiss", "/dɪsˈmɪs/", "v.", "解雇；驳回"],
+  ["float", "/floʊt/", "v.", "漂浮；浮动"],
+  ["hinder", "/ˈhɪndər/", "v.", "妨碍；阻碍"],
+  ["invisible", "/ˌɪnˈvɪzəbəl/", "adj.", "看不见的；隐形的"],
+  ["jack", "/dʒæk/", "n.", "千斤顶；插孔"],
+  ["livestock", "/ˈlaɪvˌstɑk/", "n.", "家畜；牲畜"],
+  ["obsess", "/əbˈsɛs/", "v.", "使着迷；困扰"],
+  ["pest", "/pɛst/", "n.", "害虫；讨厌的人"],
+  ["relieve", "/rɪˈliv/", "v.", "缓解；减轻"],
+  ["remote", "/rɪˈmoʊt/", "adj.", "遥远的；偏僻的"],
+  ["slip", "/slɪp/", "v.", "滑倒；溜走"],
+  ["tenant", "/ˈtɛnənt/", "n.", "房客；租户"],
+  ["tribe", "/traɪb/", "n.", "部落；族群"],
+  ["unity", "/ˈjunɪti/", "n.", "团结；统一"],
+  ["abundant", "/əˈbəndənt/", "adj.", "丰富的；充裕的"],
+  ["antibiotic", "/ˌæntibaɪˈɑtɪk/", "n.", "抗生素"],
+  ["bang", "/bæŋ/", "", "n. 巨响；v. 猛击"],
+  ["conscious", "/ˈkɑnʃəs/", "adj.", "有意识的；察觉到的"],
+  ["constant", "/ˈkɑnstənt/", "adj.", "持续的；恒定的"],
+  ["criminal", "/ˈkrɪmənəl/", "", "n. 罪犯；adj. 犯罪的"],
+  ["deteriorate", "/dɪˈtɪriərˌeɪt/", "v.", "恶化；变坏"],
+  ["distribution", "/ˌdɪstrəˈbjuʃən/", "n.", "分配；分布"],
+  ["evolution", "/ˌɛvəˈluʃən/", "n.", "演变；进化"],
+  ["exploit", "/ˌɛkˈsplɔɪt/", "v.", "利用；剥削"],
+  ["hawk", "/hɔk/", "", "n. 鹰；v. 兜售"],
+  ["identical", "/aɪˈdɛntɪkəl/", "adj.", "完全相同的；一致的"],
+  ["indulge", "/ˌɪnˈdəldʒ/", "v.", "沉溺于；纵容"],
+  ["intimate", "/ˈɪnɪmət/", "adj.", "亲密的；私人的"],
+  ["merely", "/ˈmɪrli/", "adv.", "仅仅；只不过"],
+  ["neglect", "/nɪˈɡlɛkt/", "", "v. 忽视；n. 疏忽"],
+  ["occupation", "/ˌɑkjəˈpeɪʃən/", "n.", "职业；占领"],
+  ["persistent", "/pərˈsɪstənt/", "adj.", "坚持不懈的；持续的"],
+  ["prime", "/praɪm/", "adj.", "主要的；最佳的"],
+  ["prolong", "/prəˈlɔŋ/", "v.", "延长；拖延"],
+  ["protest", "/ˈproʊˌtɛst/", "", "n. 抗议；v. 反对"],
+  ["rigorous", "/ˈrɪɡərəs/", "adj.", "严格的；严密的"],
+  ["specialist", "/ˈspɛʃəlɪst/", "n.", "专家；专科医生"],
+  ["subtle", "/ˈsətəl/", "adj.", "微妙的；不明显的"],
+  ["undermine", "/ˈəndərˌmaɪn/", "v.", "逐渐削弱；破坏"],
+  ["issue", "/ˈɪʃu/", "", "n. 问题；v. 发布"],
+  ["medium", "/ˈmidiəm/", "", "n. 媒介；adj. 中等的"],
+  ["individual", "/ˌɪndəˈvɪdʒəwəl/", "", "n. 个人；adj. 个别的"],
+  ["argue", "/ˈɑrɡju/", "v.", "争论；主张"],
+  ["advantage", "/ædˈvæntɪdʒ/", "n.", "优势；好处"],
+  ["cognitive", "/ˈkɑɡnɪtɪv/", "adj.", "认知的"],
+  ["region", "/ˈridʒən/", "n.", "地区；区域"],
+  ["pressure", "/ˈprɛʃər/", "n.", "压力；压强"],
+  ["identify", "/aɪˈdɛntəfaɪ/", "v.", "识别；确定"],
+  ["expense", "/ɪkˈspɛns/", "n.", "费用；开支"],
+  ["conduct", "/ˈkɑndəkt/", "", "v. 开展；n. 行为"],
+  ["behave", "/bɪˈheɪv/", "v.", "表现；举止"],
+  ["consequence", "/ˈkɑnsəkwəns/", "n.", "结果；后果"],
+  ["corporate", "/ˈkɔrpərət/", "adj.", "公司的；企业的"],
+  ["haven", "/ˈheɪvən/", "n.", "避风港；庇护所"],
+  ["ancient", "/ˈeɪntʃənt/", "adj.", "古代的；古老的"],
+  ["elite", "/ɪˈlit/", "", "n. 精英；adj. 精英的"],
+  ["majority", "/məˈdʒɔrəti/", "n.", "大多数；多数"],
+  ["patent", "/ˈpætənt/", "", "n. 专利；adj. 明显的"],
+  ["recession", "/ˌriˈsɛʃən/", "n.", "经济衰退；退缩"],
+  ["supplement", "/ˌsəpləˈmɛnt/", "", "v. 补充；n. 补充物"],
+  ["crime", "/kraɪm/", "n.", "犯罪；罪行"],
+  ["incentive", "/ˌɪnˈsɛnɪv/", "n.", "激励；奖励"],
+  ["aid", "/eɪd/", "", "n. 援助；v. 帮助"],
+  ["crowd", "/kraʊd/", "", "n. 人群；v. 拥挤"],
+  ["label", "/ˈleɪbəl/", "", "n. 标签；v. 贴标签"],
+  ["priority", "/praɪˈɔrəti/", "n.", "优先事项；优先权"],
+  ["vital", "/ˈvaɪtəl/", "adj.", "至关重要的；生机勃勃的"],
+  ["instance", "/ˈɪnstəns/", "n.", "例子；实例"],
+  ["resident", "/ˈrɛzɪdənt/", "", "n. 居民；adj. 居住的"],
+  ["appropriate", "/əˈproʊpriˌeɪt/", "adj.", "适当的；合适的"],
+  ["brand", "/brænd/", "", "n. 品牌；v. 贴上商标"],
+  ["conservation", "/ˌkɑnsərˈveɪʃən/", "n.", "保护；节约"],
+  ["regulation", "/ˌrɛɡjəˈleɪʃən/", "n.", "规章；管理"],
+  ["assign", "/əˈsaɪn/", "v.", "分配；布置"],
+  ["norm", "/nɔrm/", "n.", "常态；规范"],
+  ["tackle", "/ˈtækəl/", "v.", "处理；应对"],
+  ["anticipate", "/ænˈtɪsəˌpeɪt/", "v.", "预期；期待"],
+  ["collaboration", "/kəˌlæbərˈeɪʃən/", "n.", "合作；协作"],
+  ["component", "/kəmˈpoʊnənt/", "n.", "组成部分；零部件"],
+  ["exhaust", "/ɪɡˈzɔst/", "v.", "耗尽；使筋疲力尽"],
+  ["justify", "/ˈdʒəstəˌfaɪ/", "v.", "证明……正当；为……辩解"],
+  ["transition", "/trænˈzɪʃən/", "n.", "过渡；转变"],
+  ["attribute", "/əˈtrɪˌbjut/", "", "v. 归因于；n. 属性"],
+  ["conflict", "/ˈkɑnflɪkt/", "n.", "冲突；矛盾"],
+  ["guarantee", "/ˌɡɛrənˈti/", "", "v. 保证；n. 担保"],
+  ["racial", "/ˈreɪʃəl/", "adj.", "种族的"],
+  ["brief", "/brif/", "", "adj. 简短的；n. 简报"],
+  ["chronic", "/ˈkrɑnɪk/", "adj.", "慢性的；长期的"],
+  ["consult", "/kənˈsəlt/", "v.", "咨询；查阅"],
+  ["expertise", "/ˌɛkspərˈtiz/", "n.", "专业知识；专长"],
+  ["ingredient", "/ˌɪnˈɡridiənt/", "n.", "成分；配料"],
+  ["item", "/ˈaɪtəm/", "n.", "项目；物品"],
+  ["notion", "/ˈnoʊʃən/", "n.", "概念；想法"],
+  ["pursue", "/pərˈsu/", "v.", "追求；继续从事"],
+  ["superior", "/suˈpɪriər/", "", "adj. 更好的；n. 上级"],
+  ["exotic", "/ɪɡˈzɑtɪk/", "adj.", "异国的；奇异的"],
+  ["grant", "/ɡrænt/", "", "v. 授予；n. 补助金"],
+  ["overwhelm", "/ˌoʊvərˈwɛlm/", "v.", "使不知所措；压倒"],
+  ["vast", "/væst/", "adj.", "巨大的；广阔的"],
+  ["contrast", "/ˈkɑntræst/", "", "n. 对比；v. 对照"],
+  ["exhibit", "/ɪɡˈzɪbɪt/", "", "v. 展示；n. 展品"],
+  ["intellectual", "/ˌɪnəˈlɛktʃuəl/", "", "adj. 智力的；n. 知识分子"],
+  ["modify", "/ˈmɑdəˌfaɪ/", "v.", "修改；调整"],
+  ["profitable", "/ˈprɑfətəbəl/", "adj.", "有利可图的；有益的"],
+  ["whereas", "/wɛˈræz/", "conj.", "然而；但是"],
+  ["alter", "/ˈɔltər/", "v.", "改变；修改"],
+  ["committee", "/kəˈmɪti/", "n.", "委员会"],
+  ["consist", "/kənˈsɪst/", "v.", "由……组成；在于"],
+  ["convert", "/ˈkɑnvərt/", "v.", "转换；使转变"],
+  ["counterpart", "/ˈkaʊntərˌpɑrt/", "n.", "对等的人；对应物"],
+  ["dramatic", "/drəˈmætɪk/", "adj.", "巨大的；戏剧性的"],
+  ["incorporate", "/ˌɪnˈkɔrpərˌeɪt/", "v.", "纳入；合并"],
+  ["insight", "/ˈɪnˌsaɪt/", "n.", "洞察力；见解"],
+  ["leisure", "/ˈlɛʒər/", "n.", "闲暇；休闲"],
+  ["migrate", "/ˈmaɪˌɡreɪt/", "v.", "迁移；移居"],
+  ["obstacle", "/ˈɑbstəkəl/", "n.", "障碍；阻碍"],
+  ["severe", "/səˈvɪr/", "adj.", "严重的；严厉的"],
+  ["accuse", "/əˈkjuz/", "v.", "指控；谴责"],
+  ["dean", "/din/", "n.", "院长；系主任"],
+  ["dinosaur", "/ˈdaɪnəˌsɔr/", "n.", "恐龙"],
+  ["existence", "/ɪɡˈzɪstəns/", "n.", "存在；生存"],
+  ["fundamental", "/ˌfəndəˈmɛnəl/", "adj.", "根本的；基础的"],
+  ["primary", "/ˈpraɪˌmɛri/", "adj.", "主要的；初级的"],
+  ["register", "/ˈrɛdʒɪstər/", "", "v. 登记；n. 登记簿"],
+  ["absorb", "/əbˈzɔrb/", "v.", "吸收；使全神贯注"],
+  ["adequate", "/ˈædəkˌweɪt/", "adj.", "足够的；合格的"],
+  ["authority", "/əˈθɔrəti/", "n.", "权威；当局"],
+  ["alert", "/əˈlərt/", "", "adj. 警觉的；v. 提醒"],
+  ["assert", "/əˈsərt/", "v.", "断言；坚持主张"],
+  ["cherish", "/ˈtʃɛrɪʃ/", "v.", "珍惜；怀有"],
+  ["compel", "/kəmˈpɛl/", "v.", "强迫；迫使"],
+  ["conference", "/ˈkɑnfərəns/", "n.", "会议；讨论会"],
+  ["consensus", "/kənˈsɛnsəs/", "n.", "共识；一致意见"],
+  ["deplete", "/dɪˈplit/", "v.", "耗尽；大量减少"],
+  ["digest", "/ˈdaɪdʒɛst/", "v.", "消化；领会"],
+  ["distinct", "/dɪˈstɪŋkt/", "adj.", "不同的；清晰的"],
+  ["foster", "/ˈfɑstər/", "v.", "促进；培养"],
+  ["indifferent", "/ˌɪnˈdɪfərənt/", "adj.", "漠不关心的；无差别的"],
+  ["irritate", "/ˈɪrɪˌteɪt/", "v.", "激怒；刺激"],
+  ["literacy", "/ˈlɪtərəsi/", "n.", "读写能力；素养"],
+  ["obligation", "/ˌɑbləˈgeɪʃən/", "n.", "义务；责任"],
+  ["pasta", "/ˈpɑstə/", "n.", "意大利面食"],
+  ["possess", "/pəˈzɛs/", "v.", "拥有；具有"],
+  ["religious", "/rɪˈlɪdʒəs/", "adj.", "宗教的；虔诚的"],
+  ["sacrifice", "/ˈsækrəˌfaɪs/", "", "n. 牺牲；v. 舍弃"],
+  ["stimulus", "/ˈstɪmjələs/", "n.", "刺激；刺激物"],
+  ["tremendous", "/trɪˈmɛndəs/", "adj.", "巨大的；极好的"],
+  ["underestimate", "/ˈʌndərˈɛstəˌmeɪt/", "v.", "低估；轻视"],
+  ["virgin", "/ˈvərdʒɪn/", "", "n. 处女；adj. 未开发的"],
+  ["accumulate", "/əˈkjumjəˌleɪt/", "v.", "积累；聚集"],
+  ["approve", "/əˈpruv/", "v.", "赞成；批准"],
+  ["bound", "/baʊnd/", "adj.", "必定的；受约束的"],
+  ["considerable", "/kənˈsɪdərəbəl/", "adj.", "相当大的；可观的"],
+  ["construct", "/ˈkɑnstrʌkt/", "v.", "建造；构建"],
+  ["depict", "/dɪˈpɪkt/", "v.", "描绘；描述"],
+  ["devise", "/dɪˈvaɪz/", "v.", "设计；想出"],
+  ["dominate", "/ˈdɑməˌneɪt/", "v.", "支配；占优势"],
+  ["exclude", "/ɪkˈsklud/", "v.", "排除；不包括"],
+  ["facilitate", "/fəˈsɪləˌteɪt/", "v.", "促进；使便利"],
+  ["hazard", "/ˈhæzərd/", "n.", "危险；危害"],
+  ["incident", "/ˈɪnsədənt/", "n.", "事件；事故"],
+  ["initial", "/ˌɪˈnɪʃəl/", "", "adj. 最初的；n. 首字母"],
+  ["irrigation", "/ˌɪrəˈgeɪʃən/", "n.", "灌溉"],
+  ["mortgage", "/ˈmɔrgɪdʒ/", "", "n. 抵押贷款；v. 抵押"],
+  ["negotiate", "/nɪˈgoʊʃiˌeɪt/", "v.", "谈判；协商"],
+  ["penalty", "/ˈpɛnəlti/", "n.", "惩罚；罚金"],
+  ["premium", "/ˈprimiəm/", "n.", "保险费；额外费用"],
+  ["profile", "/ˈproʊˌfaɪl/", "n.", "简介；侧面轮廓"],
+  ["prospect", "/ˈprɑspɛkt/", "n.", "前景；可能性"],
+  ["pursuit", "/pərˈsut/", "n.", "追求；追捕"],
+  ["scan", "/skæn/", "v.", "扫描；浏览"],
+  ["stray", "/streɪ/", "", "v. 走失；adj. 迷路的"],
+  ["texture", "/ˈtɛkstʃər/", "n.", "质地；纹理"],
+  ["accord", "/əˈkɔrd/", "", "n. 一致；v. 给予"],
+  ["concern", "/kənˈsərn/", "", "n. 关心的事；v. 涉及"],
+  ["species", "/ˈspiʃiz/", "n.", "物种；种类"],
+  ["account", "/əˈkaʊnt/", "", "n. 账户；v. 解释"],
+  ["access", "/ˈækˌsɛs/", "", "n. 使用权；v. 获取"],
+  ["force", "/fɔrs/", "", "n. 力量；v. 强迫"],
+  ["figure", "/ˈfɪgjər/", "n.", "数字；人物"],
+  ["solution", "/səˈluʃən/", "n.", "解决办法；溶液"],
+  ["extreme", "/ɪkˈstrim/", "", "adj. 极端的；n. 极端"],
+  ["beyond", "/bɪɔnd/", "prep.", "超出；在……另一边"],
+  ["scale", "/skeɪl/", "n.", "规模；刻度"],
+  ["contact", "/ˈkɑnˌtækt/", "", "n. 联系；v. 联系"],
+  ["stereotype", "/ˈstɛrioʊˌtaɪp/", "n.", "刻板印象；固定模式"],
+  ["associate", "/əˈsoʊʃiˌeɪt/", "", "v. 联系；n. 同事"],
+  ["adolescent", "/ˌædəˈlɛsənt/", "", "n. 青少年；adj. 青春期的"],
+  ["athlete", "/ˈæθˌlit/", "n.", "运动员"],
+  ["release", "/riˈlis/", "", "v. 释放；n. 发布"],
+  ["specific", "/spɪˈsɪfɪk/", "adj.", "具体的；特定的"],
+  ["feature", "/ˈfitʃər/", "", "n. 特征；v. 以……为特色"],
+  ["fossil", "/ˈfɑsəl/", "n.", "化石"],
+  ["court", "/kɔrt/", "n.", "法院；球场"],
+  ["maintain", "/meɪnˈteɪn/", "v.", "维持；坚持认为"],
+  ["application", "/ˌæpləˈkeɪʃən/", "n.", "申请；应用"],
+  ["desire", "/dɪˈzaɪər/", "", "n. 渴望；v. 想要"],
+  ["vary", "/ˈvɛri/", "v.", "变化；不同"],
+  ["vulnerable", "/ˈvʌlnərəbəl/", "adj.", "易受伤害的；脆弱的"],
+  ["ideal", "/aɪˈdil/", "", "adj. 理想的；n. 理想"],
+  ["breed", "/brid/", "", "v. 繁殖；n. 品种"],
+  ["wealth", "/wɛlθ/", "n.", "财富；富裕"]
+];
+
 const DB_STORAGE_KEY = 'beacon_word_db_v1';
 
 class WordDatabase {
@@ -6808,16 +7158,36 @@ class WordDatabase {
 
   // ===== Book Operations =====
 
-  async addBook(bookData) {
-    await this.init();
+  _appendBook(bookData) {
     const book = {
       id: this.data.nextBookId++,
       name: bookData.name || '新单词书',
       createdAt: bookData.createdAt || Date.now()
     };
     this.data.books.push(book);
-    this._write();
     return book.id;
+  }
+
+  async addBook(bookData) {
+    await this.init();
+    const bookId = this._appendBook(bookData);
+    this._write();
+    return bookId;
+  }
+
+  async seedCet6Book() {
+    await this.init();
+    if (this.data.cet6BookSeeded) return;
+    this.data.cet6BookSeeded = true;
+    if (this.data.books.some(book => book.name === CET6_BOOK_NAME)) {
+      this._write();
+      return;
+    }
+
+    // batchImport persists the book, entries and installation flag together.
+    const bookId = this._appendBook({ name: CET6_BOOK_NAME });
+    const words = CET6_WORDS.map(([word, phonetic, pos, meaning]) => ({ word, phonetic, pos, meaning }));
+    await this.batchImport(words, bookId);
   }
 
   async getAllBooks() {
@@ -10463,6 +10833,10 @@ class App {
     // Apply saved interface theme
     settings.applyTheme();
 
+    // Seed before any view reads the book list or word counts.
+    await this.loadDemoData();
+    await db.seedCet6Book();
+
     // Initialize all modes
     reviewMode.init();
     studyMode.init();
@@ -10517,9 +10891,6 @@ class App {
 
     // Show start screen
     this.showStartScreen();
-
-    // Demo data (only if empty)
-    await this.loadDemoData();
 
     // Backfill part-of-speech (and missing phonetics) for older words in the background
     this.backfillPartOfSpeech();
@@ -11054,12 +11425,9 @@ class App {
     if (words.length > 0) return;
 
     const books = await db.getAllBooks();
-    const defaultBookId = books[0]?.id;
-
-    // Rename the default book to reflect its content
-    if (defaultBookId && books.length === 1) {
-      try { await db.updateBook(defaultBookId, { name: '四级高频词' }); } catch (e) {}
-    }
+    if (books.length !== 1 || books[0].name !== '默认单词书') return;
+    const defaultBookId = books[0].id;
+    await db.updateBook(defaultBookId, { name: '四级高频词' });
 
     // 50 high-frequency CET-4 words: [word, pos, meaning, UK IPA, US IPA, sentence]
     const raw = [
