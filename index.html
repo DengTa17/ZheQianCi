@@ -4326,6 +4326,13 @@ h1, h2, h3, h4 { font-weight: 600; letter-spacing: 0.04em; text-transform: none;
     [data-theme="wallpaper"] .fold-front { background: rgba(244, 244, 244, 0.92); }
   }
   @media (max-width: 640px) {
+    /* A flat tap mask needs no per-row 3D perspective or press animation. */
+    .word-list.mask-english .word-row,
+    .word-list.mask-chinese .word-row {
+      perspective: none;
+      transform: none;
+      transition: none;
+    }
     .word-list.mask-english .word-cell,
     .word-list.mask-english .phonetic-cell,
     .word-list.mask-chinese .meaning-cell {
