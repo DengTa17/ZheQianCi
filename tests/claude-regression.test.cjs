@@ -135,6 +135,55 @@ async function setupFolder(harness, initialData) {
 
 const oldBackup = { books: [{ id: 10, name: '旧备份' }], words: [{ id: 10, bookId: 10, word: 'important', meaning: '重要数据' }], records: [] };
 
+test('all 345 built-in CET-6 entries have UK and US IPA, an example with the headword, and a translation', async () => {
+  const { app } = createHarness();
+  await app.db.seedCet6Book();
+  const book = (await app.db.getAllBooks()).find(b => b.name === '六级高频词');
+  const words = await app.db.getWordsByBook(book.id);
+  assert.equal(words.length, 345);
+  assert.equal(new Set(words.map(w => w.word)).size, 345);
+  assert.equal(new Set(words.map(w => w.sentence)).size, 345);
+  for (const w of words) {
+    assert.match(w.phoneticUk, /^\/[^/]+\/$/);
+    assert.match(w.phoneticUs, /^\/[^/]+\/$/);
+    assert.match(w.sentence, new RegExp('\\b' + w.word + '\\b', 'i'));
+    assert.match(w.sentenceCn, /\p{Script=Han}/u);
+  }
+});
+
+test('legacy CET-6 upgrade and backup restore fill missing fields without replacing study history or personal examples', async () => {
+  const { app, storage } = createHarness();
+  const words = [
+    { id: 41, bookId: 7, word: 'distract', phonetic: '/dɪˈstrækt/', pos: 'v.', meaning: '分散注意力；使分心', reviewCount: 8, correctCount: 7, currentScore: 9 },
+    { id: 42, bookId: 7, word: 'implement', phonetic: '/ˈɪmpləmənt/', meaning: 'v. 实施；n. 工具', sentence: 'We implement our own rules.', phoneticUk: '/mine/' },
+    { id: 43, bookId: 8, word: 'objective', phonetic: '/əˈbdʒɛktɪv/', pos: 'n.', meaning: '显微镜的物镜' }
+  ];
+  const previous = { books: [{ id: 7, name: '考前复习' }, { id: 8, name: '六级高频词' }], words,
+    records: [{ id: 1, wordId: 41, isCorrect: true, date: 12345 }], nextWordId: 44, nextBookId: 9, nextRecordId: 2, cet6BookSeeded: true };
+  storage.set('beacon_word_db_v1', JSON.stringify(previous));
+  await app.db.seedCet6Book();
+  let list = await app.db.getAllWords();
+  assert.equal(list.length, 3);
+  assert.ok(list[0].sentence && list[0].sentenceCn && list[0].phoneticUs && list[0].phoneticUk);
+  for (const [key, value] of Object.entries(words[0])) assert.equal(list[0][key], value);
+  assert.deepEqual(JSON.parse(JSON.stringify(app.db.data.records)), previous.records);
+  assert.equal(list[1].sentence, words[1].sentence);
+  assert.equal(list[1].phoneticUk, '/mine/');
+  assert.ok(!list[1].sentenceCn);
+  assert.deepEqual(JSON.parse(JSON.stringify(list[2])), words[2]);
+  const first = JSON.stringify(app.db.data);
+  await app.db.seedCet6Book();
+  assert.equal(JSON.stringify(app.db.data), first);
+
+  await app.db.importData(JSON.stringify(previous));
+  list = await app.db.getAllWords();
+  assert.ok(list[0].sentence && list[0].sentenceCn && list[0].phoneticUs && list[0].phoneticUk);
+  assert.equal(list[0].reviewCount, 8);
+  assert.equal(app.db.data.records[0].wordId, list[0].id);
+  assert.equal(list[1].sentenceCn, '');
+  assert.equal(list[2].sentence, '');
+});
+
 test('all inline scripts parse successfully', () => {
   assert.equal(scripts.length, 3);
   scripts.forEach(script => new vm.Script(script));
